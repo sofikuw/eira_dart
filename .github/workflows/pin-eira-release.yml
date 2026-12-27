@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: eira-native-release
+  group: eira-native-release-${{ inputs.ios_runner || 'macos-15' }}
   cancel-in-progress: false
 
 jobs:
