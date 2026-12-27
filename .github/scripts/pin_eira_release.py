@@ -13,12 +13,18 @@ def main():
     parser.add_argument("revision")
     parser.add_argument("asset_directory", type=Path)
     parser.add_argument("manifest", type=Path)
+    parser.add_argument("--repository", help="owner/repo for native release downloads")
     args = parser.parse_args()
 
     if not re.fullmatch(r"native-v[0-9]+\.[0-9]+\.[0-9]+", args.tag):
         parser.error("Expected a tag such as native-v0.1.0.")
     if not re.fullmatch(r"[0-9a-f]{40}", args.revision):
         parser.error("Expected a full Eira commit SHA.")
+
+    if args.repository is not None and not re.fullmatch(
+        r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repository
+    ):
+        parser.error("Expected a repository in owner/name form.")
 
     hashes = {}
     for name in (
@@ -28,11 +34,20 @@ def main():
         "libeira_ffi-arm64-v8a.so",
         "libeira_ffi-armeabi-v7a.so",
         "libeira_ffi-x86_64.so",
+        "libeira_ffi-ios-arm64.dylib",
+        "libeira_ffi-ios-sim-arm64.dylib",
+        "libeira_ffi-ios-sim-x64.dylib",
     ):
         with (args.asset_directory / name).open("rb") as binary:
             hashes[name] = hashlib.file_digest(binary, "sha256").hexdigest()
 
     manifest = {"releaseTag": args.tag, "revision": args.revision, "sha256": hashes}
+    if args.repository is not None:
+        manifest["repository"] = args.repository
+    elif args.manifest.exists():
+        current = json.loads(args.manifest.read_text(encoding="utf-8"))
+        if "repository" in current:
+            manifest["repository"] = current["repository"]
     if args.manifest.exists():
         current = json.loads(args.manifest.read_text(encoding="utf-8"))
         if current["releaseTag"] == args.tag and current != manifest:

@@ -38,33 +38,55 @@ jobs:
           - runner: windows-2022
             target: x86_64-pc-windows-msvc
             file: eira_ffi.dll
+            binary: eira_ffi.dll
             dart_arch: x64
             override_key: local_dll
           - runner: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             file: libeira_ffi-linux-x86_64.so
+            binary: libeira_ffi.so
             dart_arch: x64
             override_key: local_linux_x64_so
           - runner: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
             file: libeira_ffi-linux-aarch64.so
+            binary: libeira_ffi.so
             dart_arch: arm64
             override_key: local_linux_arm64_so
           - runner: ubuntu-24.04
             target: aarch64-linux-android
             file: libeira_ffi-arm64-v8a.so
+            binary: libeira_ffi.so
             clang: aarch64-linux-android
           - runner: ubuntu-24.04
             target: armv7-linux-androideabi
             file: libeira_ffi-armeabi-v7a.so
+            binary: libeira_ffi.so
             clang: armv7a-linux-androideabi
           - runner: ubuntu-24.04
             target: x86_64-linux-android
             file: libeira_ffi-x86_64.so
+            binary: libeira_ffi.so
             clang: x86_64-linux-android
+          - runner: macos-15
+            target: aarch64-apple-ios
+            file: libeira_ffi-ios-arm64.dylib
+            binary: libeira_ffi.dylib
+            override_key: local_ios_arm64_dylib
+          - runner: macos-15
+            target: aarch64-apple-ios-sim
+            file: libeira_ffi-ios-sim-arm64.dylib
+            binary: libeira_ffi.dylib
+            override_key: local_ios_sim_arm64_dylib
+          - runner: macos-15
+            target: x86_64-apple-ios
+            file: libeira_ffi-ios-sim-x64.dylib
+            binary: libeira_ffi.dylib
+            override_key: local_ios_sim_x64_dylib
     runs-on: ${{ matrix.runner }}
     env:
       CARGO_PROFILE_RELEASE_STRIP: symbols
+      IPHONEOS_DEPLOYMENT_TARGET: "15.0"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -102,9 +124,7 @@ jobs:
         if: matrix.dart_arch != ''
         shell: bash
         run: |
-          binary=libeira_ffi.so
-          if [[ "$RUNNER_OS" == "Windows" ]]; then binary=eira_ffi.dll; fi
-          printf '\nhooks:\n  user_defines:\n    eira:\n      ${{ matrix.override_key }}: eira/target/${{ matrix.target }}/release/%s\n' "$binary" >> pubspec.yaml
+          printf '\nhooks:\n  user_defines:\n    eira:\n      ${{ matrix.override_key }}: eira/target/${{ matrix.target }}/release/${{ matrix.binary }}\n' >> pubspec.yaml
           dart pub get
           dart analyze lib test hook
           dart test
@@ -112,9 +132,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p assets
-          binary=libeira_ffi.so
-          if [[ "$RUNNER_OS" == "Windows" ]]; then binary=eira_ffi.dll; fi
-          cp "eira/target/${{ matrix.target }}/release/$binary" "assets/${{ matrix.file }}"
+          cp "eira/target/${{ matrix.target }}/release/${{ matrix.binary }}" "assets/${{ matrix.file }}"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
@@ -139,7 +157,7 @@ jobs:
           merge-multiple: true
       - name: Generate manifest and prepare release commit
         run: |
-          python3 .github/scripts/pin_eira_release.py "$TAG" "$REVISION" assets hook/eira_release.json
+          python3 .github/scripts/pin_eira_release.py "$TAG" "$REVISION" assets hook/eira_release.json --repository "$GITHUB_REPOSITORY"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "release/$TAG-$GITHUB_RUN_ID"
@@ -154,7 +172,9 @@ jobs:
         run: |
           gh release create "$TAG" assets/eira_ffi.dll assets/libeira_ffi-arm64-v8a.so \
             assets/libeira_ffi-armeabi-v7a.so assets/libeira_ffi-x86_64.so \
-            assets/libeira_ffi-linux-x86_64.so assets/libeira_ffi-linux-aarch64.so hook/eira_release.json \
+            assets/libeira_ffi-linux-x86_64.so assets/libeira_ffi-linux-aarch64.so \
+            assets/libeira_ffi-ios-arm64.dylib assets/libeira_ffi-ios-sim-arm64.dylib \
+            assets/libeira_ffi-ios-sim-x64.dylib hook/eira_release.json \
             --target "$(git rev-parse HEAD)" --title "Eira native libraries $TAG" \
             --notes "Built from frostnova721/eira-lang@$REVISION" --latest=false
       - name: Open manifest pull request
@@ -164,7 +184,7 @@ jobs:
           branch="release/$TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           if result=$(gh pr create --base "$BASE_BRANCH" --head "$branch" \
             --title "Pin Eira binaries for $TAG" \
-            --body "Updates the Windows x64, Linux x64 and ARM64, and Android ARMv7, ARM64 and x86-64 SHA-256 hashes for Eira $REVISION." 2>&1); then
+            --body "Updates the Windows x64, Linux x64 and ARM64, Android ARMv7, ARM64 and x86-64, and iOS device and simulator SHA-256 hashes for Eira $REVISION." 2>&1); then
             echo "$result"
           elif [[ "$result" == *"GitHub Actions is not permitted to create or approve pull requests"* ]]; then
             url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BASE_BRANCH...$branch?expand=1"

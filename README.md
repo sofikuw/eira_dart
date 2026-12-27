@@ -91,8 +91,21 @@ It verifies the binary's SHA-256 digest and bundles it with the application.
 | Android | armeabi-v7a | `local_android_arm_so` |
 | Android | arm64-v8a | `local_android_arm64_so` |
 | Android | x86_64 | `local_android_x64_so` |
+| iOS device | ARM64 | `local_ios_arm64_dylib` |
+| iOS simulator | ARM64 | `local_ios_sim_arm64_dylib` |
+| iOS simulator | x64 | `local_ios_sim_x64_dylib` |
 
-Linux musl, macOS, iOS, and web builds are unsupported at the moment.
+Linux musl, macOS, and web builds are unsupported at the moment.
+
+### iOS notes
+
+The iOS libraries are built for deployment target 15.0 and bundled through
+Flutter's native-assets pipeline. Flutter wraps `libeira_ffi.dylib` in a
+framework, sets its install name, and signs it for device and simulator builds.
+
+To build the iOS slices from source on macOS, run the **Build and release Eira native libraries** workflow
+from this fork. It uploads separate device and simulator libraries and updates
+`hook/eira_release.json` with their SHA-256 hashes.
 
 To use a local library instead of downloading one, set the matching key in
 your application's `pubspec.yaml`. For example, on Linux x64 use the following
