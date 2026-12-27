@@ -126,7 +126,7 @@ jobs:
 
   ios:
     needs: source
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       CARGO_PROFILE_RELEASE_STRIP: symbols
       IPHONEOS_DEPLOYMENT_TARGET: "15.0"
